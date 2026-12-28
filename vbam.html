@@ -1,6 +1,7 @@
 <title>Plataforma Financeira</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 
 <style>
 :root{
@@ -346,6 +347,24 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
   .uf-grid{grid-template-columns:1fr}
   .lanc-grid{grid-template-columns:1fr}
 }
+/* ── AUTH OVERLAY ── */
+.auth-ov{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:36px 32px;width:100%;max-width:380px;box-shadow:0 12px 40px rgba(0,0,0,.13)}
+.auth-logo{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+.auth-h{font-size:19px;font-weight:700;color:var(--text);margin:0 0 20px}
+.auth-inp{width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;background:var(--s2);color:var(--text);font-size:14px;margin-bottom:12px;outline:none;transition:border-color .15s;font-family:inherit}
+.auth-inp:focus{border-color:var(--accent)}
+.auth-sub{width:100%;padding:10px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;margin-top:4px;transition:opacity .15s;font-family:inherit}
+.auth-sub:hover{opacity:.87}.auth-sub:disabled{opacity:.5;cursor:default}
+.auth-tog{background:none;border:none;color:var(--accent);font-size:12.5px;cursor:pointer;margin-top:14px;width:100%;text-align:center;padding:4px;font-family:inherit}
+.auth-tog:hover{text-decoration:underline}
+.auth-err{background:var(--critbg);color:var(--crit);border-radius:7px;padding:8px 12px;font-size:13px;margin-bottom:10px;display:none}
+.auth-ok{background:var(--okbg);color:var(--ok);border-radius:7px;padding:8px 12px;font-size:13px;margin-bottom:10px;display:none}
+/* ── SIDEBAR USER FOOTER ── */
+.sb-user{padding:10px 14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.sb-user-em{font-size:11.5px;color:var(--t2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-logout{background:none;border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:11px;color:var(--t3);cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s;font-family:inherit}
+.sb-logout:hover{color:var(--crit);border-color:var(--crit)}
 </style>
 
 <!-- ══ SIDEBAR ══ -->
@@ -877,9 +896,150 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
   <button class="mn" onclick="go('franqueados')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/></svg>Lojas</button>
   <button class="mn" onclick="go('relatorio')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/></svg>Relatório</button>
   <button class="mn" onclick="go('configuracoes')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4"/></svg>Config.</button>
-</div></nav>
+</div>
+<div class="sb-user">
+  <span class="sb-user-em" id="sb-user-email"></span>
+  <button class="sb-logout" onclick="supaSignOut()">Sair</button>
+</div>
+</nav>
+
+<!-- ══ AUTH OVERLAY ══ -->
+<div class="auth-ov" id="auth-ov">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="sb-logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+      <div>
+        <div style="font-size:15px;font-weight:700;color:var(--text)">Vantage</div>
+        <div style="font-size:11px;color:var(--t2)">Diagnóstico Financeiro</div>
+      </div>
+    </div>
+    <div class="auth-h" id="auth-title">Entrar na conta</div>
+    <form onsubmit="handleAuthSubmit(event)">
+      <input type="email" class="auth-inp" id="auth-email" placeholder="seu@email.com" autocomplete="email" required>
+      <input type="password" class="auth-inp" id="auth-pass" placeholder="Senha (mín. 6 caracteres)" autocomplete="current-password" required>
+      <div class="auth-err" id="auth-err"></div>
+      <div class="auth-ok" id="auth-msg"></div>
+      <button type="submit" class="auth-sub" id="auth-submit-btn">Entrar</button>
+    </form>
+    <button class="auth-tog" id="auth-tog" onclick="toggleAuthMode()">Criar uma conta nova</button>
+  </div>
+</div>
 
 <script>
+// ── SUPABASE AUTH ────────────────────────────────────────────────
+const SUPA_URL = 'https://tgwfhrulyfzsklpasynt.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRnd2ZocnVseWZ6c2tscGFzeW50Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0ODc1NTAsImV4cCI6MjExNDA2MzU1MH0.NS0r8kQ-ztLf7AZg5QJD4SzTkLfrHYZ-ptr1urhV0R4';
+let _sb = null;
+
+function initSupabase() {
+  try { _sb = window.supabase.createClient(SUPA_URL, SUPA_KEY); } catch(e) { console.error('Supabase init failed', e); }
+}
+
+async function checkAuth() {
+  try {
+    const { data: { session } } = await _sb.auth.getSession();
+    if (session) { await loadFromSupabase(session.user.id); showApp(session.user.email); }
+    else showAuthOv();
+  } catch(e) { showAuthOv(); }
+}
+
+async function supaSignIn() {
+  const email = document.getElementById('auth-email').value.trim();
+  const pass  = document.getElementById('auth-pass').value;
+  setAuthBusy(true);
+  const { data, error } = await _sb.auth.signInWithPassword({ email, password: pass });
+  setAuthBusy(false);
+  if (error) { showAuthErr(xlateErr(error.message)); return; }
+  await loadFromSupabase(data.user.id);
+  showApp(data.user.email);
+}
+
+async function supaSignUp() {
+  const email = document.getElementById('auth-email').value.trim();
+  const pass  = document.getElementById('auth-pass').value;
+  setAuthBusy(true);
+  const { error } = await _sb.auth.signUp({ email, password: pass });
+  setAuthBusy(false);
+  if (error) { showAuthErr(xlateErr(error.message)); return; }
+  showAuthMsg('Verifique seu e-mail para confirmar o cadastro e depois faça login.');
+}
+
+async function supaSignOut() {
+  if (!confirm('Sair da conta?')) return;
+  if (_sb) await _sb.auth.signOut();
+  showAuthOv();
+}
+
+async function loadFromSupabase(userId) {
+  try {
+    const { data } = await _sb.from('user_state').select('data').eq('user_id', userId).single();
+    if (data?.data) { try { localStorage.setItem('vbam_v2', JSON.stringify(data.data)); } catch(e){} }
+  } catch(e) {}
+  loadState();
+}
+
+let _supaT;
+async function saveToSupabase() {
+  if (!_sb) return;
+  try {
+    const { data: { session } } = await _sb.auth.getSession();
+    if (!session) return;
+    clearTimeout(_supaT);
+    _supaT = setTimeout(async () => {
+      try {
+        const payload = JSON.parse(localStorage.getItem('vbam_v2') || '{}');
+        await _sb.from('user_state').upsert({ user_id: session.user.id, data: payload, updated_at: new Date().toISOString() });
+      } catch(e){}
+    }, 2500);
+  } catch(e){}
+}
+
+function showApp(email) {
+  const ov = document.getElementById('auth-ov'); if (ov) ov.style.display = 'none';
+  const em = document.getElementById('sb-user-email'); if (em) em.textContent = email || '';
+  update();
+}
+function showAuthOv() {
+  const ov = document.getElementById('auth-ov'); if (ov) ov.style.display = 'flex';
+}
+function showAuthErr(msg) {
+  const el = document.getElementById('auth-err');
+  if (el) { el.textContent = msg; el.style.display = 'block'; }
+  const ok = document.getElementById('auth-msg'); if (ok) ok.style.display = 'none';
+}
+function showAuthMsg(msg) {
+  const el = document.getElementById('auth-msg');
+  if (el) { el.textContent = msg; el.style.display = 'block'; }
+  const er = document.getElementById('auth-err'); if (er) er.style.display = 'none';
+}
+function setAuthBusy(on) {
+  const btn = document.getElementById('auth-submit-btn'); if (btn) btn.disabled = on;
+}
+let _authMode = 'login';
+function toggleAuthMode() {
+  _authMode = _authMode === 'login' ? 'register' : 'login';
+  const isReg = _authMode === 'register';
+  document.getElementById('auth-title').textContent = isReg ? 'Criar conta' : 'Entrar na conta';
+  document.getElementById('auth-submit-btn').textContent = isReg ? 'Criar conta' : 'Entrar';
+  document.getElementById('auth-tog').textContent = isReg ? 'Já tenho conta — entrar' : 'Criar uma conta nova';
+  document.getElementById('auth-pass').autocomplete = isReg ? 'new-password' : 'current-password';
+  const er = document.getElementById('auth-err'); if (er) er.style.display = 'none';
+  const ok = document.getElementById('auth-msg'); if (ok) ok.style.display = 'none';
+}
+function handleAuthSubmit(e) {
+  e.preventDefault();
+  if (_authMode === 'login') supaSignIn(); else supaSignUp();
+}
+function xlateErr(m) {
+  if (!m) return 'Erro desconhecido.';
+  if (m.includes('Invalid login') || m.includes('Invalid credentials')) return 'E-mail ou senha incorretos.';
+  if (m.includes('Email not confirmed')) return 'Confirme seu e-mail antes de entrar.';
+  if (m.includes('User already registered') || m.includes('already been registered')) return 'Este e-mail já está cadastrado. Use "Entrar".';
+  if (m.includes('Password should be at least') || m.includes('at least 6')) return 'A senha deve ter pelo menos 6 caracteres.';
+  if (m.includes('rate limit') || m.includes('too many')) return 'Muitas tentativas. Aguarde alguns minutos.';
+  return m;
+}
+
 // ── DATA ────────────────────────────────────────────────────────
 const MONTH_NAMES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 let MONTHS = MONTH_NAMES.map(m => m+'/25');
@@ -980,6 +1140,7 @@ let _coMenuOpen = false;
 function saveState() {
   _saveCurrentToCompany();
   try { localStorage.setItem('vbam_v2', JSON.stringify({companies: COMPANIES, activeCoId})); } catch(e){}
+  saveToSupabase();
 }
 
 function _applyCoData(co) {
@@ -2933,5 +3094,5 @@ function toggleTheme() {
 }
 
 // ── INIT ──────────────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => { loadState(); update(); });
+document.addEventListener('DOMContentLoaded', () => { initSupabase(); checkAuth(); });
 </script>
